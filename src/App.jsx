@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { FilesetResolver, HandLandmarker } from '@mediapipe/tasks-vision'
 import './App.css'
 
-const PARTICLE_COUNT = 180
+const PARTICLE_COUNT = 220
 const SMOOTHING = 0.18
 
 function App() {
@@ -14,6 +14,7 @@ function App() {
   const lastVideoTimeRef = useRef(-1)
   const pointerRef = useRef({ x: 0.5, y: 0.5 })
   const particlesRef = useRef(createParticles())
+  const burstRef = useRef(0)
 
   const [status, setStatus] = useState('카메라 권한을 허용하면 손으로 파티클을 흔들 수 있어.')
   const [gesture, setGesture] = useState('No hand')
@@ -52,7 +53,7 @@ function App() {
         const video = videoRef.current
         video.srcObject = stream
         await video.play()
-        setStatus('손을 움직이면 파티클이 밀리고, pinch 하면 수축/폭발하듯 반응해.')
+        setStatus('손을 움직이면 오로라처럼 흐르고, pinch 하면 빛이 응축됐다가 번져나가.')
         animate()
       } catch (err) {
         setError(err.message || '카메라 또는 모델 초기화에 실패했어.')
@@ -115,15 +116,31 @@ function App() {
       const pinchDistance = distance(landmarks[4], landmarks[8])
       const power = Math.max(0, 1 - pinchDistance / 0.12)
       setPinchPower(power)
-      setGesture(power > 0.6 ? 'Pinch' : 'Flow')
-      setEnergy(power > 0.6 ? 'burst' : 'drift')
+      const bursting = power > 0.68
+      setGesture(bursting ? 'Pinch Burst' : 'Flow')
+      setEnergy(bursting ? 'burst' : 'drift')
+
+      if (bursting) {
+        burstRef.current = Math.min(1, burstRef.current + 0.08)
+      } else {
+        burstRef.current *= 0.92
+      }
     } else {
       setGesture('No hand')
       setEnergy('idle')
       setPinchPower(0)
+      burstRef.current *= 0.9
     }
 
-    drawParticleField(artCtx, art.width, art.height, pointerRef.current, pinchPower, particlesRef.current)
+    drawParticleField(
+      artCtx,
+      art.width,
+      art.height,
+      pointerRef.current,
+      pinchPower,
+      particlesRef.current,
+      burstRef.current,
+    )
     animationRef.current = requestAnimationFrame(animate)
   }
 
@@ -134,8 +151,8 @@ function App() {
           <span className="eyebrow">0420 Gesture Particle Art</span>
           <h1>손으로 그리는 인터랙티브 파티클 아트</h1>
           <p>
-            카메라에 손을 비추면 파티클 흐름이 손끝을 따라 흔들리고, pinch 하면 빛이 빨려들거나 터지듯 반응하는
-            몰입형 아트 실험이야.
+            카메라에 손을 비추면 오로라처럼 빛의 결이 손끝을 따라 흐르고, pinch 하면 응축된 에너지가 파동처럼
+            퍼져나가는 몰입형 아트 실험이야.
           </p>
         </div>
 
@@ -158,9 +175,9 @@ function App() {
             <canvas ref={artRef} className="art-canvas" />
             <div className="art-copy">
               <strong>Move</strong>
-              <span>손을 천천히 움직이면 빛의 결이 밀려가</span>
+              <span>손을 천천히 움직이면 빛의 결이 오로라처럼 밀려가</span>
               <strong>Pinch</strong>
-              <span>엄지와 검지를 모으면 수축 후 폭발하듯 반응해</span>
+              <span>엄지와 검지를 모으면 빛이 응축된 뒤 파동처럼 터져나가</span>
             </div>
           </div>
         </section>
@@ -186,23 +203,27 @@ function createParticles() {
     y: Math.random(),
     vx: (Math.random() - 0.5) * 0.0015,
     vy: (Math.random() - 0.5) * 0.0015,
-    hue: 180 + Math.random() * 120,
-    size: 1 + Math.random() * 3,
+    hue: 170 + Math.random() * 150,
+    size: 0.8 + Math.random() * 3.4,
   }))
 }
 
-function drawParticleField(ctx, width, height, pointer, pinchPower, particles) {
+function drawParticleField(ctx, width, height, pointer, pinchPower, particles, burstPower) {
   ctx.save()
   ctx.scale(window.devicePixelRatio, window.devicePixelRatio)
   const cssWidth = width / window.devicePixelRatio
   const cssHeight = height / window.devicePixelRatio
 
-  ctx.fillStyle = 'rgba(3, 8, 18, 0.18)'
+  const background = ctx.createLinearGradient(0, 0, cssWidth, cssHeight)
+  background.addColorStop(0, 'rgba(2, 6, 23, 0.22)')
+  background.addColorStop(0.5, 'rgba(15, 23, 42, 0.16)')
+  background.addColorStop(1, 'rgba(17, 24, 39, 0.22)')
+  ctx.fillStyle = background
   ctx.fillRect(0, 0, cssWidth, cssHeight)
 
   const px = pointer.x * cssWidth
   const py = pointer.y * cssHeight
-  const forceRadius = 180
+  const forceRadius = 220
 
   for (const particle of particles) {
     const particleX = particle.x * cssWidth
@@ -211,46 +232,74 @@ function drawParticleField(ctx, width, height, pointer, pinchPower, particles) {
     const dy = py - particleY
     const dist = Math.hypot(dx, dy)
     const influence = Math.max(0, 1 - dist / forceRadius)
-    const swirl = pinchPower > 0.4 ? -1 : 1
+    const swirl = pinchPower > 0.38 ? -1 : 1
 
-    particle.vx += (dx / cssWidth) * influence * 0.0009
-    particle.vy += (dy / cssHeight) * influence * 0.0009
-    particle.vx += (-dy / cssHeight) * influence * 0.0016 * swirl * pinchPower
-    particle.vy += (dx / cssWidth) * influence * 0.0016 * swirl * pinchPower
+    particle.vx += (dx / cssWidth) * influence * 0.001
+    particle.vy += (dy / cssHeight) * influence * 0.001
+    particle.vx += (-dy / cssHeight) * influence * 0.0019 * swirl * pinchPower
+    particle.vy += (dx / cssWidth) * influence * 0.0019 * swirl * pinchPower
 
-    particle.vx *= 0.96
-    particle.vy *= 0.96
+    if (burstPower > 0.02) {
+      const burstForce = burstPower * 0.0032
+      particle.vx -= (dx / Math.max(dist, 12)) * burstForce
+      particle.vy -= (dy / Math.max(dist, 12)) * burstForce
+    }
+
+    particle.vx *= 0.965
+    particle.vy *= 0.965
     particle.x = wrap01(particle.x + particle.vx)
     particle.y = wrap01(particle.y + particle.vy)
 
-    const brightness = 62 + influence * 24 + pinchPower * 10
-    ctx.fillStyle = `hsla(${particle.hue}, 90%, ${brightness}%, ${0.2 + influence * 0.75})`
+    const brightness = 60 + influence * 28 + pinchPower * 8 + burstPower * 12
+    ctx.fillStyle = `hsla(${particle.hue}, 96%, ${brightness}%, ${0.16 + influence * 0.72})`
+    ctx.shadowBlur = 14 + influence * 18 + burstPower * 22
+    ctx.shadowColor = `hsla(${particle.hue}, 96%, 70%, 0.45)`
     ctx.beginPath()
-    ctx.arc(particle.x * cssWidth, particle.y * cssHeight, particle.size + influence * 2.6, 0, Math.PI * 2)
+    ctx.arc(particle.x * cssWidth, particle.y * cssHeight, particle.size + influence * 2.8 + burstPower, 0, Math.PI * 2)
     ctx.fill()
   }
 
-  const radial = ctx.createRadialGradient(px, py, 0, px, py, 140 + pinchPower * 120)
-  radial.addColorStop(0, `rgba(125, 211, 252, ${0.34 + pinchPower * 0.35})`)
+  ctx.shadowBlur = 0
+
+  const radial = ctx.createRadialGradient(px, py, 0, px, py, 180 + pinchPower * 140 + burstPower * 90)
+  radial.addColorStop(0, `rgba(255, 255, 255, ${0.08 + burstPower * 0.14})`)
+  radial.addColorStop(0.15, `rgba(125, 211, 252, ${0.3 + pinchPower * 0.28})`)
+  radial.addColorStop(0.55, `rgba(167, 139, 250, ${0.18 + burstPower * 0.24})`)
   radial.addColorStop(1, 'rgba(125, 211, 252, 0)')
   ctx.fillStyle = radial
   ctx.beginPath()
-  ctx.arc(px, py, 160 + pinchPower * 120, 0, Math.PI * 2)
+  ctx.arc(px, py, 180 + pinchPower * 120 + burstPower * 100, 0, Math.PI * 2)
   ctx.fill()
+
+  if (burstPower > 0.04) {
+    ctx.strokeStyle = `rgba(244, 114, 182, ${0.2 + burstPower * 0.4})`
+    ctx.lineWidth = 2.4 + burstPower * 2.8
+    ctx.beginPath()
+    ctx.arc(px, py, 48 + burstPower * 140, 0, Math.PI * 2)
+    ctx.stroke()
+
+    ctx.strokeStyle = `rgba(125, 211, 252, ${0.16 + burstPower * 0.32})`
+    ctx.lineWidth = 1.4 + burstPower * 2.1
+    ctx.beginPath()
+    ctx.arc(px, py, 86 + burstPower * 200, 0, Math.PI * 2)
+    ctx.stroke()
+  }
 
   ctx.restore()
 }
 
 function drawLandmarks(ctx, landmarks, width, height) {
   ctx.save()
-  ctx.strokeStyle = 'rgba(255,255,255,0.35)'
+  ctx.strokeStyle = 'rgba(255,255,255,0.22)'
   ctx.fillStyle = 'rgba(125, 211, 252, 0.95)'
+  ctx.shadowBlur = 16
+  ctx.shadowColor = 'rgba(125, 211, 252, 0.65)'
 
   for (const point of landmarks) {
     const x = (1 - point.x) * width
     const y = point.y * height
     ctx.beginPath()
-    ctx.arc(x, y, 4, 0, Math.PI * 2)
+    ctx.arc(x, y, 4.2, 0, Math.PI * 2)
     ctx.fill()
   }
 

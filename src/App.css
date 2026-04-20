@@ -2,18 +2,19 @@
   min-height: 100vh;
   padding: 28px;
   background:
-    radial-gradient(circle at top left, rgba(59, 130, 246, 0.16), transparent 22%),
-    radial-gradient(circle at top right, rgba(168, 85, 247, 0.16), transparent 24%),
-    linear-gradient(180deg, #020617 0%, #050d19 52%, #02040a 100%);
+    radial-gradient(circle at top left, rgba(34, 211, 238, 0.16), transparent 22%),
+    radial-gradient(circle at top right, rgba(244, 114, 182, 0.12), transparent 24%),
+    radial-gradient(circle at center, rgba(168, 85, 247, 0.08), transparent 28%),
+    linear-gradient(180deg, #020617 0%, #060b16 50%, #02040a 100%);
 }
 
 .hero-card,
 .panel,
 .status-card {
-  background: rgba(6, 12, 24, 0.7);
-  border: 1px solid rgba(125, 211, 252, 0.12);
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.3);
-  backdrop-filter: blur(16px);
+  background: linear-gradient(180deg, rgba(8, 15, 30, 0.8), rgba(5, 10, 22, 0.72));
+  border: 1px solid rgba(125, 211, 252, 0.14);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.34);
+  backdrop-filter: blur(18px);
 }
 
 .hero-card,
@@ -32,11 +33,6 @@
 .panel,
 .status-card {
   border-radius: 28px;
-}
-
-.hero-card,
-.panel,
-.status-card {
   padding: 24px;
 }
 
@@ -74,7 +70,7 @@
 .status-card p,
 .status-card small,
 .art-copy span {
-  color: #bfd8f6;
+  color: #c7dbf8;
 }
 
 .status-card {
@@ -121,8 +117,20 @@
   min-height: 540px;
   border-radius: 24px;
   overflow: hidden;
-  border: 1px solid rgba(125, 211, 252, 0.14);
-  background: rgba(2, 6, 23, 0.88);
+  border: 1px solid rgba(125, 211, 252, 0.16);
+  background: rgba(2, 6, 23, 0.9);
+}
+
+.art-stage::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 25% 20%, rgba(125, 211, 252, 0.1), transparent 20%),
+    radial-gradient(circle at 70% 35%, rgba(196, 181, 253, 0.1), transparent 28%),
+    radial-gradient(circle at 55% 72%, rgba(244, 114, 182, 0.08), transparent 26%);
+  pointer-events: none;
+  mix-blend-mode: screen;
 }
 
 .art-canvas,
@@ -142,6 +150,7 @@
 .camera-video {
   object-fit: cover;
   transform: scaleX(-1);
+  filter: saturate(0.9) contrast(1.04) brightness(0.92);
 }
 
 .art-copy {
@@ -152,8 +161,10 @@
   gap: 6px;
   padding: 14px 16px;
   border-radius: 18px;
-  background: rgba(3, 7, 18, 0.48);
-  backdrop-filter: blur(10px);
+  background: rgba(3, 7, 18, 0.42);
+  border: 1px solid rgba(125, 211, 252, 0.12);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.24);
 }
 
 @media (max-width: 980px) {
